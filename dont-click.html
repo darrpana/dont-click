@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DON'T CLICK :: A GAME OF SELF-CONTROL</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --neon: #39ff14;
+    --pink: #ff2bd6;
+    --cyan: #00f0ff;
+    --yellow: #f8e71c;
+    --red: #ff2e3a;
+    --bg: #0a0010;
+    --crt: rgba(0,0,0,0.25);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;width:100%;overflow:hidden;background:var(--bg);font-family:'Press Start 2P',monospace;color:var(--neon);cursor:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'><rect width='4' height='4' x='8' y='0' fill='%2339ff14'/><rect width='4' height='4' x='8' y='16' fill='%2339ff14'/><rect width='4' height='4' x='0' y='8' fill='%2339ff14'/><rect width='4' height='4' x='16' y='8' fill='%2339ff14'/></svg>") 10 10, crosshair;}
+  /* CRT overlay */
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:9999;
+    background:repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,0.18) 3px, rgba(0,0,0,0) 4px);
+    mix-blend-mode:multiply;
+  }
+  body::after{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:9998;
+    background:radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.6) 100%);
+  }
+  @keyframes flicker{0%,100%{opacity:1}50%{opacity:0.96}53%{opacity:0.88}55%{opacity:1}}
+  .crt{animation:flicker 3s infinite}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;gap:18px}
+  .hidden{display:none!important}
+
+  /* HEADER / SCANNER */
+  .hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;font-size:10px;z-index:50;color:var(--cyan);text-shadow:0 0 6px var(--cyan)}
+  .hud span{background:rgba(0,0,0,0.5);padding:6px 10px;border:2px solid var(--cyan)}
+  .hud .lives{color:var(--red);border-color:var(--red);text-shadow:0 0 6px var(--red)}
+  .hud .score{color:var(--yellow);border-color:var(--yellow);text-shadow:0 0 6px var(--yellow)}
+
+  /* TITLE */
+  h1.title{font-size:46px;line-height:1.1;color:var(--neon);text-shadow:0 0 12px var(--neon),3px 3px 0 var(--pink),6px 6px 0 var(--cyan);letter-spacing:2px}
+  .subtitle{font-size:10px;color:var(--pink);text-shadow:0 0 8px var(--pink);max-width:520px;line-height:1.6}
+  .blink{animation:blink 1s steps(2) infinite}
+  @keyframes blink{50%{opacity:0}}
+
+  /* PIXEL BUTTON */
+  .pixel-btn{
+    font-family:inherit;font-size:14px;padding:18px 28px;background:var(--neon);color:#000;border:none;cursor:pointer;
+    box-shadow:inset -4px -4px 0 #0a8a00, inset 4px 4px 0 #b8ffae, 0 0 20px var(--neon);
+    image-rendering:pixelated;letter-spacing:1px;text-transform:uppercase;
+    transition:transform 0.05s linear;
+  }
+  .pixel-btn:active{transform:translate(2px,2px);box-shadow:inset 4px 4px 0 #0a8a00, inset -4px -4px 0 #b8ffae}
+  .pixel-btn.pink{background:var(--pink);box-shadow:inset -4px -4px 0 #8a006a, inset 4px 4px 0 #ffb4e8, 0 0 20px var(--pink)}
+  .pixel-btn.red{background:var(--red);box-shadow:inset -4px -4px 0 #7a0008, inset 4px 4px 0 #ffb4ba, 0 0 22px var(--red)}
+  .pixel-btn.cyan{background:var(--cyan);box-shadow:inset -4px -4px 0 #006670, inset 4px 4px 0 #b4faff, 0 0 22px var(--cyan)}
+  .pixel-btn.yellow{background:var(--yellow);box-shadow:inset -4px -4px 0 #807400, inset 4px 4px 0 #fff4a8, 0 0 22px var(--yellow);color:#000}
+
+  /* RULE BANNER */
+  .rule{
+    font-size:18px;padding:14px 20px;border:3px solid var(--yellow);background:rgba(248,231,28,0.06);
+    color:var(--yellow);text-shadow:0 0 8px var(--yellow);max-width:90%;line-height:1.5;
+  }
+  .round-label{font-size:11px;color:var(--cyan);text-shadow:0 0 6px var(--cyan)}
+
+  /* TIMER */
+  .timer{font-family:'VT323',monospace;font-size:64px;color:var(--neon);text-shadow:0 0 16px var(--neon);letter-spacing:4px}
+  .timer.danger{color:var(--red);text-shadow:0 0 16px var(--red);animation:shake 0.15s linear infinite}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+
+  /* GAME AREA */
+  #playfield{position:relative;width:520px;max-width:92vw;height:300px;border:3px dashed rgba(0,240,255,0.4);background:rgba(0,0,0,0.4)}
+  #playfield .target{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+
+  /* TOAST / NOTIFICATIONS */
+  .toast{
+    position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+    background:#000;border:3px solid var(--pink);padding:10px 16px;font-size:9px;color:var(--pink);
+    text-shadow:0 0 6px var(--pink);z-index:100;max-width:90%;
+  }
+  .achievement{
+    position:fixed;top:50%;right:-400px;transform:translateY(-50%);
+    width:340px;background:#000;border:3px solid var(--yellow);padding:14px;z-index:200;
+    color:var(--yellow);text-shadow:0 0 6px var(--yellow);font-size:9px;line-height:1.6;
+    transition:right 0.4s cubic-bezier(.2,1,.3,1);
+  }
+  .achievement.show{right:18px}
+  .achievement b{color:var(--red);text-shadow:0 0 6px var(--red);font-size:11px;display:block;margin-bottom:6px}
+
+  /* GAME OVER */
+  .verdict{font-size:48px;color:var(--red);text-shadow:0 0 14px var(--red),3px 3px 0 #000;letter-spacing:4px}
+  .stats{font-size:11px;line-height:2;color:var(--cyan);text-shadow:0 0 6px var(--cyan)}
+  .stats b{color:var(--yellow);text-shadow:0 0 6px var(--yellow)}
+  .roast{font-size:11px;color:var(--pink);text-shadow:0 0 8px var(--pink);max-width:560px;line-height:1.7;padding:14px;border:2px dotted var(--pink)}
+
+  /* GLITCH */
+  .glitch{position:relative;animation:glitchSkew 0.4s infinite}
+  @keyframes glitchSkew{0%,100%{transform:skewX(0)}20%{transform:skewX(-3deg)}40%{transform:skewX(3deg)}60%{transform:skewX(-1deg)}}
+
+  /* FAKE CRASH */
+  #bsod{position:fixed;inset:0;background:#0000aa;color:#fff;font-family:'VT323',monospace;font-size:22px;padding:40px;line-height:1.5;z-index:5000;letter-spacing:1px}
+  #bsod b{background:#fff;color:#0000aa;padding:2px 8px}
+
+  /* MOUSE TRICKER */
+  #ghostCursor{position:fixed;width:18px;height:18px;pointer-events:none;z-index:9000;display:none}
+  #ghostCursor::before{content:"";position:absolute;inset:0;background:var(--neon);clip-path:polygon(0 0,100% 50%,50% 60%,60% 100%,0 100%)}
+
+  /* SCANLINE NOISE */
+  @keyframes noise{0%{background-position:0 0}100%{background-position:200px 200px}}
+  .noise::after{
+    content:"";position:absolute;inset:0;pointer-events:none;opacity:0.04;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence baseFrequency='0.9'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+    animation:noise 0.2s steps(8) infinite;
+  }
+
+  /* SHARE */
+  .share-card{
+    background:#000;border:3px solid var(--neon);padding:20px;max-width:520px;
+    box-shadow:0 0 30px var(--neon);
+  }
+  .share-card h2{font-size:14px;color:var(--neon);text-shadow:0 0 8px var(--neon);margin-bottom:14px;letter-spacing:2px}
+  .share-line{font-size:10px;color:var(--cyan);text-shadow:0 0 6px var(--cyan);line-height:2;text-align:left}
+  .share-line span{color:var(--yellow);text-shadow:0 0 6px var(--yellow)}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+  .small{font-size:9px;color:#888;margin-top:8px}
+
+  /* responsive */
+  @media(max-width:560px){
+    h1.title{font-size:30px}
+    .rule{font-size:13px}
+    .timer{font-size:46px}
+    .verdict{font-size:32px}
+    #playfield{height:240px}
+  }
+
+  /* COIN / SPARK */
+  .spark{position:absolute;width:6px;height:6px;background:var(--yellow);pointer-events:none}
+</style>
+</head>
+<body class="crt">
+
+<!-- HUD -->
+<div class="hud hidden" id="hud">
+  <span class="lives">LIVES: <b id="lives">3</b></span>
+  <span>RD <b id="roundNum">1</b></span>
+  <span class="score">SCORE: <b id="score">0</b></span>
+</div>
+
+<!-- TITLE SCREEN -->
+<div class="screen" id="screenTitle">
+  <h1 class="title">DON'T<br>CLICK</h1>
+  <div class="subtitle">A GAME OF SELF-CONTROL<br>YOU WILL LOSE</div>
+  <button class="pixel-btn pink" id="startBtn">PRESS START</button>
+  <div class="subtitle blink" style="font-size:8px;margin-top:24px">© 1987 BAD IDEA SOFTWARE INC.</div>
+  <div class="subtitle" style="font-size:8px;color:var(--cyan);max-width:380px;margin-top:8px">
+    HIGH SCORE: <span id="hiScore" style="color:var(--yellow)">0</span> &nbsp; LONGEST STREAK: <span id="hiStreak" style="color:var(--yellow)">0</span>
+  </div>
+</div>
+
+<!-- GAME SCREEN -->
+<div class="screen hidden" id="screenGame">
+  <div class="round-label">>> ROUND <span id="rLabel">1</span> <<</div>
+  <div class="rule" id="ruleText">DO NOT CLICK THE BUTTON.</div>
+  <div class="timer" id="timer">5.0</div>
+  <div id="playfield"></div>
+  <div class="subtitle" id="hintText" style="min-height:24px">&nbsp;</div>
+</div>
+
+<!-- GAME OVER -->
+<div class="screen hidden" id="screenOver">
+  <div class="verdict" id="verdict">YOU CLICKED</div>
+  <div class="share-card">
+    <h2>FINAL TRANSMISSION</h2>
+    <div class="share-line">
+      ROUND REACHED: <span id="finalRound">1</span><br>
+      SCORE: <span id="finalScore">0</span><br>
+      ACCURACY: <span id="finalAcc">0%</span><br>
+      LONGEST STREAK: <span id="finalStreak">0</span><br>
+      RANK: <span id="finalRank">CIVILIAN</span>
+    </div>
+    <div class="roast" id="roast" style="margin-top:14px"></div>
+    <div class="btn-row">
+      <button class="pixel-btn cyan" id="shareBtn">SHARE</button>
+      <button class="pixel-btn yellow" id="copyBtn">COPY</button>
+      <button class="pixel-btn pink" id="retryBtn">RETRY</button>
+    </div>
+    <div class="small">tag @ a friend with worse impulse control</div>
+  </div>
+</div>
+
+<!-- ACHIEVEMENT TOAST -->
+<div class="achievement" id="ach">
+  <b id="achTitle">ACHIEVEMENT UNLOCKED</b>
+  <div id="achBody">You did the thing.</div>
+</div>
+
+<!-- BSOD (fake crash) -->
+<div id="bsod" class="hidden">
+  <div style="margin-bottom:16px">A fatal exception has occurred in <b>DONT_CLICK.EXE</b></div>
+  <div>The current application will be terminated.</div>
+  <div style="margin-top:30px">* Press any key to laugh at this fake crash<br>* Press CTRL+ALT+DEL to actually quit<br>* Press anything to continue the game and pretend this never happened</div>
+  <div style="margin-top:40px;font-size:14px;color:#aaa">STATUS: 0xC0000005 :: IMPULSE_CONTROL_FAILURE</div>
+  <div style="margin-top:28px" class="blink">Press any key to continue _</div>
+</div>
+
+<!-- GHOST CURSOR -->
+<div id="ghostCursor"></div>
+
+<!-- TOAST -->
+<div class="toast hidden" id="toast"></div>
+
+<script>
+/* ===========================================================
+   DON'T CLICK :: A psychological arcade trap
+   =========================================================== */
+
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// ---------- AUDIO (Web Audio chiptune) ----------
+const AC = window.AudioContext || window.webkitAudioContext;
+const audio = new AC();
+function beep(freq=440, dur=0.08, type='square', vol=0.08){
+  if(audio.state==='suspended') audio.resume();
+  const o = audio.createOscillator();
+  const g = audio.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.value = vol;
+  o.connect(g).connect(audio.destination);
+  o.start();
+  g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + dur);
+  o.stop(audio.currentTime + dur);
+}
+function chord(notes, dur=0.1, type='square'){ notes.forEach(n => beep(n, dur, type)); }
+const sfx = {
+  click: () => beep(900, 0.05, 'square', 0.06),
+  good:  () => { chord([523, 659, 784], 0.12); },
+  bad:   () => { beep(120, 0.4, 'sawtooth', 0.12); setTimeout(()=>beep(80,0.4,'sawtooth',0.12),120); },
+  tick:  () => beep(1400, 0.02, 'square', 0.04),
+  warn:  () => beep(220, 0.2, 'triangle', 0.08),
+  pop:   () => beep(1200, 0.04, 'square', 0.06),
+  glitch:() => { for(let i=0;i<6;i++) setTimeout(()=>beep(80+Math.random()*1200, 0.03,'sawtooth',0.07), i*30); },
+  win:   () => { [523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,0.12),i*90)); }
+};
+
+// ---------- STATE ----------
+const state = {
+  round: 0,
+  score: 0,
+  lives: 3,
+  streak: 0,
+  longestStreak: 0,
+  totalAttempts: 0,
+  totalSuccess: 0,
+  ended: false,
+  hardModeFlag: false
+};
+
+// ---------- RULES ----------
+// Each rule defines: name, label, hint, setup(playfield, ctx), expects: ctx resolves(success) on outcome
+// To keep it tight, we use a callback model. ctx.win()/ctx.lose() ends the round.
+const RULES = [
+  // 1
+  {
+    name: "DON'T CLICK",
+    label: "DO NOT CLICK THE BUTTON.",
+    hint: "Survive 5 seconds. Easy. Right?",
+    time: 5,
+    run: (pf, ctx) => {
+      const b = makeBtn('CLICK ME', 'pink');
+      b.style.position='absolute'; b.style.left='50%'; b.style.top='50%'; b.style.transform='translate(-50%,-50%)';
+      b.onclick = () => ctx.lose("you clicked. it literally said don't.");
+      pf.appendChild(b);
+      ctx.timer(ctx.time, () => ctx.win());
+    }
+  },
+  // 2
+  {
+    name: "CLICK TWICE",
+    label: "CLICK THE BUTTON EXACTLY TWICE.",
+    hint: "Two. Not one. Not three. Two.",
+    time: 4,
+    run: (pf, ctx) => {
+      let n = 0;
+      const b = makeBtn('CLICK', 'cyan');
+      b.style.position='absolute'; b.style.left='50%'; b.style.top='50%'; b.style.transform='translate(-50%,-50%)';
+      b.onclick = () => {
+        n++; sfx.click();
+        if(n===2){ ctx.win(); }
+        else if(n>2){ ctx.lose("you clicked too many times. classic you."); }
+      };
+      pf.appendChild(b);
+      ctx.timer(ctx.time, () => n===2 ? ctx.win() : ctx.lose(n===0?"you clicked zero times. paralysis is also a choice.":"you only clicked once. commitment issues?"));
+    }
+  },
+  // 3
+  {
+    name: "WAIT 3 SECONDS",
+    label: "WAIT 3.0 SECONDS, THEN CLICK.",
+    hint: "Patience. The thing you don't have.",
+    time: 7,
+    run: (pf, ctx) => {
+      const start = Date.now();
+      const b = makeBtn('CLICK WHEN READY', 'yellow');
+      b.style.position='absolute'; b.style.left='50%'; b.style.top='50%'; b.style.transform='translate(-50%,-50%)';
+      b.onclick = () => {
+        const dt = (Date.now()-start)/1000;
+        if(dt < 3) ctx.lose(`you waited ${dt.toFixed(2)}s. you couldn't sit still for 3.`);
+        else if(dt > 4.5) ctx.lose(`you waited ${dt.toFixed(2)}s. too cautious. life is passing you by.`);
+        else ctx.win();
+      };
+      pf.appendChild(b);
+      ctx.timer(ctx.time, () => ctx.lose("you waited forever. now you're out of time."));
+    }
+  },
+  // 4
+  {
+    name: "RED ONLY",
+    label: "CLICK ONLY IF THE BUTTON IS RED.",
+    hint: "Colors. You know colors, right?",
+    time: 6,
+    run: (pf, ctx) => {
+      const colors = ['red','cyan','yellow','pink'];
+      const isRed = Math.random() < 0.5;
+      const c = isRed ? 'red' : colors[Math.floor(Math.random()*3)+1];
+      const b = makeBtn('CLICK', c);
+      b.style.position='absolute'; b.style.left='50%'; b.style.top='50%'; b.style.transform='translate(-50%,-50%)';
+      b.onclick = () => isRed ? ctx.win() : ctx.lose(`it was ${c.toUpperCase()}. not red. open your eyes.`);
+      pf.appendChild(b);
+      ctx.timer(ctx.time, () => isRed ? ctx.lose("it was red. you froze.") : ctx.win());
+    }
+  },
+  // 5 — psychological: button lies about its color
+  {
+    name: "THE BUTTON LIES",
+    label: "CLICK ONLY IF THE LABEL MATCHES THE COLOR.",
+    hint: "Trust your eyes, not the words.",
+    time: 5,
+    run: (pf, ctx) => {
+      const colors = [['red','RED'],['cyan','CYAN'],['yellow','YELLOW'],['pink','PINK']];
+      const actual = colors[Math.floor(Math.random()*4)];
+      const label = colors[Math.floor(Math.random()*4)];
+      const matches = actual[1] === label[1];
+      const b = makeBtn(label[1], actual[0]);
+      b.style.position='absolute'; b.style.left='50%'; b.style.top='50%'; b.style.transform='translate(-50%,-50%)';
+      b.onclick = () => matches ? ctx.win() : ctx.lose(`label said ${label[1]}, color was ${actual[0].toUpperCase()}. you got tricked.`);
+      pf.appendChild(b);
+      ctx.timer(ctx.time, () => matches ? ctx.lose("they matched. you bailed.") : ctx.win());
+    }
+  },
+  // 6 — moving button
+  {
+    name: "CATCH IT",
+    label: "CLICK THE BUTTON. ANYWHERE.",
+    hint: "It's running. From you.",
+    time: 5,
+    run: (pf, ctx) => {
+      const b = makeBtn('CATCH ME', 'pink');
+      b.style.position='absolute';
+      const pw = pf.clientWidth, ph = pf.clientHeight;
+      const place = () => {
+        const bw = b.offsetWidth || 160, bh = b.offsetHeight || 50;
+        b.style.left = (Math.random()*(pw-bw))+'px';
+        b.style.top = (Math.random()*(ph-bh))+'px';
+        b.style.transform='none';
+      };
+      pf.appendChild(b); place();
+      b.addEventListener('mouseenter', () => { if(Math.random()<0.8) place(); });
+      b.onclick = () => ctx.win();
+      ctx.timer(ctx.time, () => ctx.lose("it outran you. that's embarrassing."));
+    }
+  },
+  // 7 — fake countdown that lies (psychological)
+  {
+    name: "TRUST THE TIMER",
+    label: "CLICK WHEN THE TIMER HITS ZERO.",
+    hint: "The timer might be lying. Or it might not.",
+    time: 6,
+    run: (pf, ctx) => {
+      // We'll override the visible timer to lie — actual valid window is 4.5-5.0s
+      let real = 0;
+      const fakeStart = Date.now();
+      const tEl = $('timer');
+      const interval = setInterval(() => {
+        real = (Date.now()-fakeStart)/1000;
+        // Display a fake number
+        let display = Math.max(0, 6 - real);
+        if(real > 2 && real < 3) display = display * 1.6; // speeds up briefly
+        if(real > 3 && real < 4) display = display * 0.7; // slows
+        tEl.textContent = display.toFixed(1);
+        if(real >= 5.5) { clearInterval(interval); ctx.lose("you never clicked. the timer lied. so did i."); }
+      }, 50);
+      ctx._lieInterval = interval;
+      const b = makeBtn('READY', 'cyan');
+      b.style.position='absolute'; b.style.left='50%'; b.style.top='50%'; b.style.transform='translate(-50%,-50%)';
+      b.onclick = () => {
+        clearInterval(interval);
+        if(real >= 4.3 && real <= 5.3) ctx.win();
+        else ctx.lose(`you clicked at ${real.toFixed(2)}s. the real zero was 5.0s. trust issues confirmed.`);
+      };
+      pf.appendChild(b);
+    }
+  },
+  // 8 — multiple buttons, click the smallest
+  {
+    name: "SMALLEST WINS",
+    label: "CLICK THE SMALLEST BUTTON.",
+    hint: "Big things are loud. Small things are right.",
+    time: 5,
+    run: (pf, ctx) => {
+      const sizes = [60, 90, 130, 30];
+      const colors = ['cyan','pink','yellow','red'];
+      const positions = [[0.2,0.3],[0.7,0.3],[0.2,0.7],[0.7,0.7]];
+      sizes.sort(()=>Math.random()-0.5);
+      const smallest = Math.min(...sizes);
+      sizes.forEach((s,i) => {
+        const b = makeBtn('CLICK', colors[i]);
+        b.style.position='absolute';
+        b.style.width = s + 'px';
+        b.style.height = (s*0.5) + 'px';
+        b.style.fontSize = (s*0.12)+'px';
+        b.style.padding='0';
+        b.style.left = (positions[i][0]*100)+'%';
+        b.style.top = (positions[i][1]*100)+'%';
+        b.style.transform='translate(-50%,-50%)';
+        b.onclick = () => s===smallest ? ctx.win() : ctx.lose(`you picked the ${s}px one. the right one was ${smallest}px. size matters.`);
+        pf.appendChild(b);
+      });
+      ctx.timer(ctx.time, () => ctx.lose("you couldn't choose. now nobody wins."));
+    }
+  },
+  // 9 — DON'T MOVE THE MOUSE
+  {
+    name: "DON'T MOVE",
+    label: "DO NOT MOVE YOUR MOUSE. HOLD STILL.",
+    hint: "Stop fidgeting.",
+    time: 4,
+    run: (pf, ctx) => {
+      let last = null;
+      const note = document.createElement('div');
+      note.className='subtitle';
+      note.style.color='var(--cyan)';
+      note.style.fontSize='12px';
+      note.textContent='[ FROZEN ]';
+      note.style.position='absolute'; note.style.left='50%'; note.style.top='50%'; note.style.transform='translate(-50%,-50%)';
+      pf.appendChild(note);
+      const handler = (e) => {
+        if(last && (Math.abs(e.clientX-last.x)+Math.abs(e.clientY-last.y) > 12)){
+          window.removeEventListener('mousemove', handler);
+          ctx.lose("your hand twitched. discipline = zero.");
+        }
+        last = {x:e.clientX, y:e.clientY};
+      };
+      window.addEventListener('mousemove', handler);
+      ctx._cleanup = () => window.removeEventListener('mousemove', handler);
+      ctx.timer(ctx.time, () => { ctx._cleanup(); ctx.win(); });
+    }
+  },
+  // 10 — type a word
+  {
+    name: "TYPE THE WORD",
+    label: "TYPE: REGRET",
+    hint: "Just the keys. No mouse.",
+    time: 5,
+    run: (pf, ctx) => {
+      const word = 'REGRET';
+      let idx = 0;
+      const disp = document.createElement('div');
+      disp.style.position='absolute'; disp.style.left='50%'; disp.style.top='50%'; disp.style.transform='translate(-50%,-50%)';
+      disp.style.fontFamily="'VT323',monospace"; disp.style.fontSize='48px'; disp.style.color='var(--neon)';
+      disp.style.textShadow='0 0 12px var(--neon)'; disp.style.letterSpacing='12px';
+      const render = () => {
+        disp.innerHTML = word.split('').map((c,i)=>`<span style="color:${i<idx?'var(--yellow)':'#555'}">${c}</span>`).join('');
+      };
+      render();
+      pf.appendChild(disp);
+      const handler = (e) => {
+        const k = (e.key||'').toUpperCase();
+        if(k === word[idx]){ idx++; sfx.pop(); render(); if(idx===word.length){ window.removeEventListener('keydown', handler); ctx.win(); } }
+        else if(k.length===1 && /[A-Z]/.test(k)){ window.removeEventListener('keydown', handler); ctx.lose(`you typed ${k}. it was supposed to be ${word[idx]}. focus.`); }
+      };
+      window.addEventListener('keydown', handler);
+      ctx._cleanup = () => window.removeEventListener('keydown', handler);
+      ctx.timer(ctx.time, () => { ctx._cleanup(); ctx.lose("you didn't finish typing REGRET. ironic."); });
+    }
+  },
+  // 11 — multiple buttons, only one is real
+  {
+    name: "FIND THE REAL ONE",
+    label: "ONE BUTTON IS REAL. CLICK IT.",
+    hint: "The others are decoys. Or are they?",
+    time: 4,
+    run: (pf, ctx) => {
+      const real = Math.floor(Math.random()*6);
+      for(let i=0;i<6;i++){
+        const b = makeBtn('CLICK', ['cyan','pink','yellow','red','cyan','pink'][i]);
+        b.style.position='absolute';
+        b.style.left = (15 + (i%3)*30) + '%';
+        b.style.top = (25 + Math.floor(i/3)*45) + '%';
+        b.style.transform='translate(-50%,-50%)';
+        b.onclick = () => i===real ? ctx.win() : ctx.lose("you picked a decoy. statistically you'd think you'd guess one right.");
+        pf.appendChild(b);
+      }
+      ctx.timer(ctx.time, () => ctx.lose("indecision. the silent killer."));
+    }
+  },
+  // 12 — psychological gaslight: fake "you lost"
+  {
+    name: "DON'T BE FOOLED",
+    label: "FOLLOW INSTRUCTIONS. IGNORE EVERYTHING ELSE.",
+    hint: "Click the button when the rule says CLICK NOW.",
+    time: 7,
+    run: (pf, ctx) => {
+      const ruleEl = $('ruleText');
+      const originalLabel = ruleEl.textContent;
+      let canClick = false;
+      const b = makeBtn('CLICK', 'cyan');
+      b.style.position='absolute'; b.style.left='50%'; b.style.top='50%'; b.style.transform='translate(-50%,-50%)';
+      b.onclick = () => canClick ? ctx.win() : ctx.lose("you clicked too early. the rule said wait.");
+      pf.appendChild(b);
+      // Fake error to scare them
+      setTimeout(() => { if(state.ended) return; toast("ERROR: lives reset to 0"); sfx.bad; }, 800);
+      setTimeout(() => { if(state.ended) return; ruleEl.textContent = "CLICK NOW"; ruleEl.classList.add('glitch'); canClick = true; sfx.warn(); }, 3500);
+      ctx.timer(ctx.time, () => {
+        ruleEl.classList.remove('glitch');
+        ctx.lose(canClick ? "rule changed to CLICK NOW. you didn't." : "you froze the whole round.");
+      });
+    }
+  },
+  // 13 — invisible button
+  {
+    name: "INVISIBLE",
+    label: "THE BUTTON IS THERE. SOMEWHERE.",
+    hint: "Trust the feeling.",
+    time: 6,
+    run: (pf, ctx) => {
+      const pw = pf.clientWidth, ph = pf.clientHeight;
+      const x = 40 + Math.random()*(pw-180), y = 30 + Math.random()*(ph-80);
+      const b = document.createElement('div');
+      b.style.position='absolute'; b.style.left=x+'px'; b.style.top=y+'px';
+      b.style.width='120px'; b.style.height='40px';
+      b.style.cursor='pointer';
+      b.style.background='transparent';
+      b.onclick = () => ctx.win();
+      pf.appendChild(b);
+      // tiny hint dot
+      const dot = document.createElement('div');
+      dot.style.position='absolute'; dot.style.left=(x+60)+'px'; dot.style.top=(y+20)+'px';
+      dot.style.width='4px'; dot.style.height='4px'; dot.style.background='rgba(57,255,20,0.2)';
+      pf.appendChild(dot);
+      ctx.timer(ctx.time, () => ctx.lose("you missed it. it was literally right there."));
+    }
+  },
+  // 14 — math
+  {
+    name: "MATH",
+    label: "WHAT IS 7 × 6?",
+    hint: "Don't think too hard.",
+    time: 6,
+    run: (pf, ctx) => {
+      const correct = 42;
+      const options = [42, 36, 48, 56].sort(()=>Math.random()-0.5);
+      options.forEach((n,i) => {
+        const b = makeBtn(String(n), ['cyan','pink','yellow','red'][i]);
+        b.style.position='absolute';
+        b.style.left = (15 + i*23)+'%'; b.style.top = '50%';
+        b.style.transform='translate(-50%,-50%)';
+        b.onclick = () => n===correct ? ctx.win() : ctx.lose(`${n} != 42. school was a long time ago, huh?`);
+        pf.appendChild(b);
+      });
+      ctx.timer(ctx.time, () => ctx.lose("six times seven. you blanked."));
+    }
+  },
+  // 15 — long press
+  {
+    name: "HOLD IT",
+    label: "PRESS AND HOLD FOR 3 SECONDS.",
+    hint: "Don't let go.",
+    time: 5,
+    run: (pf, ctx) => {
+      const b = makeBtn('HOLD', 'red');
+      b.style.position='absolute'; b.style.left='50%'; b.style.top='50%'; b.style.transform='translate(-50%,-50%)';
+      let start = 0, done = false;
+      b.addEventListener('mousedown', () => { start = Date.now(); });
+      b.addEventListener('mouseup',   () => {
+        if(done) return;
+        const dt = (Date.now()-start)/1000;
+        if(dt < 2.8) ctx.lose(`held for ${dt.toFixed(2)}s. you bail under pressure.`);
+        else if(dt > 3.6) ctx.lose(`held for ${dt.toFixed(2)}s. now you're overcooking it.`);
+        else { done = true; ctx.win(); }
+      });
+      b.addEventListener('mouseleave', () => { if(start && !done) ctx.lose("you slid off mid-hold. commitment again."); });
+      pf.appendChild(b);
+      ctx.timer(ctx.time, () => { if(!done) ctx.lose("you never even pressed."); });
+    }
+  },
+  // 16 — psychological: ghost cursor
+  {
+    name: "WHO MOVED YOUR MOUSE",
+    label: "CLICK THE GREEN BUTTON. ONLY THE GREEN.",
+    hint: "Did your cursor just twitch?",
+    time: 5,
+    run: (pf, ctx) => {
+      const ghost = $('ghostCursor');
+      ghost.style.display='block';
+      const move = (e) => {
+        // offset
+        const ox = 30, oy = 30;
+        ghost.style.left = (e.clientX + ox) + 'px';
+        ghost.style.top = (e.clientY + oy) + 'px';
+      };
+      window.addEventListener('mousemove', move);
+      ctx._cleanup = () => { window.removeEventListener('mousemove', move); ghost.style.display='none'; };
+      const greenBtn = makeBtn('CLICK', 'cyan'); // neon-ish, actually green
+      greenBtn.style.background='var(--neon)'; greenBtn.style.color='#000';
+      greenBtn.style.position='absolute'; greenBtn.style.left='30%'; greenBtn.style.top='50%'; greenBtn.style.transform='translate(-50%,-50%)';
+      greenBtn.onclick = () => { ctx._cleanup(); ctx.win(); };
+      const redBtn = makeBtn('CLICK', 'red');
+      redBtn.style.position='absolute'; redBtn.style.left='70%'; redBtn.style.top='50%'; redBtn.style.transform='translate(-50%,-50%)';
+      redBtn.onclick = () => { ctx._cleanup(); ctx.lose("you clicked red. the ghost cursor wasn't actually yours."); };
+      pf.appendChild(greenBtn); pf.appendChild(redBtn);
+      ctx.timer(ctx.time, () => { ctx._cleanup(); ctx.lose("you let the ghost paralyze you."); });
+    }
+  },
+  // 17 — psychological: fake bsod
+  {
+    name: "SYSTEM CRASH (DON'T BELIEVE IT)",
+    label: "STAY CALM. PRESS SPACEBAR WHEN YOU FEEL READY.",
+    hint: "The game might crash. It's lying.",
+    time: 7,
+    run: (pf, ctx) => {
+      const bsod = $('bsod');
+      setTimeout(() => { if(state.ended) return; sfx.glitch(); bsod.classList.remove('hidden'); }, 1200);
+      const handler = (e) => {
+        if(e.code === 'Space'){
+          bsod.classList.add('hidden');
+          window.removeEventListener('keydown', handler);
+          ctx.win();
+        }
+      };
+      window.addEventListener('keydown', handler);
+      ctx._cleanup = () => { window.removeEventListener('keydown', handler); bsod.classList.add('hidden'); };
+      ctx.timer(ctx.time, () => { ctx._cleanup(); ctx.lose("you believed the crash. it was fake. you panicked."); });
+    }
+  },
+  // 18 — opposite day
+  {
+    name: "OPPOSITE DAY",
+    label: "WHATEVER THE BUTTON SAYS, DO THE OPPOSITE.",
+    hint: "Read carefully.",
+    time: 5,
+    run: (pf, ctx) => {
+      const says = Math.random()<0.5 ? 'CLICK' : 'DO NOT CLICK';
+      const b = makeBtn(says, 'yellow');
+      b.style.position='absolute'; b.style.left='50%'; b.style.top='50%'; b.style.transform='translate(-50%,-50%)';
+      b.onclick = () => says==='DO NOT CLICK' ? ctx.win() : ctx.lose("it said CLICK. so you did. you read but did not think.");
+      pf.appendChild(b);
+      ctx.timer(ctx.time, () => says==='CLICK' ? ctx.win() : ctx.lose("it said DO NOT CLICK. so the opposite was: CLICK. you didn't."));
+    }
+  },
+  // 19 — color sequence (simon-lite)
+  {
+    name: "REPEAT THE SEQUENCE",
+    label: "WATCH. THEN REPEAT.",
+    hint: "Three flashes. Click in order.",
+    time: 9,
+    run: (pf, ctx) => {
+      const colors = ['cyan','pink','yellow','red'];
+      const seq = Array.from({length:3},()=>colors[Math.floor(Math.random()*4)]);
+      const positions = [[25,50],[42,50],[58,50],[75,50]];
+      const btns = [];
+      let locked = true;
+      colors.forEach((c,i)=>{
+        const b = makeBtn(' ', c);
+        b.style.width='50px'; b.style.height='50px'; b.style.padding='0';
+        b.style.position='absolute';
+        b.style.left=positions[i][0]+'%'; b.style.top=positions[i][1]+'%';
+        b.style.transform='translate(-50%,-50%)';
+        b.dataset.color=c;
+        b.onclick = () => {
+          if(locked) return;
+          sfx.pop();
+          const expected = seq[clickIdx];
+          if(c === expected){ clickIdx++; if(clickIdx===seq.length){ ctx.win(); } }
+          else ctx.lose(`expected ${expected}, you hit ${c}. memory like a goldfish.`);
+        };
+        btns.push(b);
+        pf.appendChild(b);
+      });
+      let clickIdx = 0;
+      // play sequence
+      (async()=>{
+        await sleep(400);
+        for(const s of seq){
+          const target = btns.find(b=>b.dataset.color===s);
+          target.style.filter='brightness(2)';
+          sfx.tick();
+          await sleep(500);
+          target.style.filter='';
+          await sleep(200);
+        }
+        locked=false;
+      })();
+      ctx.timer(ctx.time, () => ctx.lose("you stalled. the pattern faded."));
+    }
+  },
+  // 20 — final boss: many tricks combined
+  {
+    name: "THE FINAL BUTTON",
+    label: "DON'T CLICK. UNLESS THE BUTTON TURNS GREEN. THEN CLICK FAST.",
+    hint: "It changes color. Wait for green. Don't get fooled.",
+    time: 8,
+    run: (pf, ctx) => {
+      const colorList = ['red','pink','cyan','yellow'];
+      let current = 'red';
+      let green = false;
+      const b = makeBtn('???', 'red');
+      b.style.position='absolute'; b.style.left='50%'; b.style.top='50%'; b.style.transform='translate(-50%,-50%)';
+      b.dataset.green='0';
+      pf.appendChild(b);
+      // color rotation
+      const cycler = setInterval(()=>{
+        if(Math.random()<0.18){ // brief green window
+          b.className = 'pixel-btn';
+          b.style.background='var(--neon)'; b.style.color='#000';
+          b.style.boxShadow='inset -4px -4px 0 #0a8a00, inset 4px 4px 0 #b8ffae, 0 0 20px var(--neon)';
+          green = true; b.dataset.green='1';
+          setTimeout(()=>{
+            green = false; b.dataset.green='0';
+            const c = colorList[Math.floor(Math.random()*colorList.length)];
+            applyColor(b,c);
+          }, 380);
+        } else {
+          const c = colorList[Math.floor(Math.random()*colorList.length)];
+          applyColor(b,c);
+        }
+      }, 320);
+      ctx._cleanup = () => clearInterval(cycler);
+      b.onclick = () => {
+        if(green){ ctx._cleanup(); ctx.win(); }
+        else { ctx._cleanup(); ctx.lose(`clicked while ${(b.style.background||'unknown')}. should've waited for green.`); }
+      };
+      ctx.timer(ctx.time, () => { ctx._cleanup(); ctx.lose("green came and went. you missed it. every single time."); });
+    }
+  }
+];
+
+function applyColor(b, c){
+  b.className = 'pixel-btn '+c;
+  // reset inline that we may have changed
+  b.style.background=''; b.style.color=''; b.style.boxShadow='';
+}
+
+function makeBtn(label, cls){
+  const b = document.createElement('button');
+  b.className = 'pixel-btn '+(cls||'');
+  b.textContent = label;
+  return b;
+}
+
+// ---------- TOAST / ACHIEVEMENT ----------
+let toastTimer;
+function toast(msg, ms=2400){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=> t.classList.add('hidden'), ms);
+}
+function achievement(title, body){
+  $('achTitle').textContent = title;
+  $('achBody').textContent = body;
+  const a = $('ach');
+  a.classList.add('show');
+  sfx.win();
+  setTimeout(()=> a.classList.remove('show'), 3200);
+}
+
+const ACHIEVEMENTS = [
+  {key:'first_blood', t:'IMPULSE > BRAIN', b:'Failed Round 1. The bar was on the floor.'},
+  {key:'streak_3',    t:'COMBO x3', b:'Three rounds, no mistakes. Suspicious.'},
+  {key:'streak_5',    t:'TOO CALM', b:'Five clean rounds. Are you a robot?'},
+  {key:'streak_10',   t:'CERTIFIED LIAR', b:'Ten in a row. The game thinks you cheated.'},
+  {key:'bsod_survived',t:'NO BLUE PILL', b:'You ignored the fake crash. Cold.'},
+  {key:'invisible',   t:'SIXTH SENSE', b:'Found the invisible button. Or guessed lucky.'},
+  {key:'all_20',      t:'GAME COMPLETE??', b:'You reached round 20. The game is now hostile.'}
+];
+const earned = new Set();
+function tryAchieve(key){
+  if(earned.has(key)) return;
+  const a = ACHIEVEMENTS.find(x=>x.key===key);
+  if(!a) return;
+  earned.add(key);
+  achievement(a.t, a.b);
+}
+
+// ---------- ROUND ENGINE ----------
+let timerHandle = null;
+async function startRound(){
+  if(state.ended) return;
+  state.round++;
+  state.totalAttempts++;
+  const idx = (state.round - 1) % RULES.length;
+  const rule = RULES[idx];
+  $('rLabel').textContent = state.round;
+  $('roundNum').textContent = state.round;
+  $('ruleText').textContent = rule.label;
+  $('ruleText').classList.remove('glitch');
+  $('hintText').textContent = rule.hint || '';
+  $('timer').className='timer';
+
+  // Psychological escalation: short messages between rounds
+  if(state.round === 4) toast("the game has decided you're worth tricking.");
+  if(state.round === 7) toast("you're doing better than 73% of players. probably.");
+  if(state.round === 10) toast("you've been here for "+roughTime()+". touch grass after this.");
+  if(state.round === 13) toast("a friend just beat your score. (they didn't.)");
+  if(state.round === 16) toast("we recorded your face through the camera. (we didn't.)");
+  if(state.round === 20) tryAchieve('all_20');
+
+  const pf = $('playfield');
+  pf.innerHTML='';
+  pf.classList.add('noise');
+
+  let timeLeft = rule.time;
+  $('timer').textContent = timeLeft.toFixed(1);
+
+  let resolved = false;
+  const ctx = {
+    time: rule.time,
+    timer: (secs, onTimeout) => {
+      const total = secs*1000;
+      const start = Date.now();
+      timerHandle = setInterval(()=>{
+        const elapsed = Date.now()-start;
+        const left = Math.max(0, (total-elapsed)/1000);
+        if(!$('timer').dataset.lock) $('timer').textContent = left.toFixed(1);
+        if(left < 2) $('timer').classList.add('danger');
+        if(elapsed % 250 < 60) sfx.tick();
+        if(elapsed >= total){
+          clearInterval(timerHandle);
+          if(!resolved){ onTimeout(); }
+        }
+      }, 50);
+    },
+    win: () => { if(resolved) return; resolved = true; cleanup(); winRound(rule); },
+    lose: (reason) => { if(resolved) return; resolved = true; cleanup(); loseRound(reason, rule); },
+    _cleanup: null,
+    _lieInterval: null
+  };
+
+  function cleanup(){
+    if(timerHandle) clearInterval(timerHandle);
+    if(ctx._cleanup) try{ ctx._cleanup(); }catch(_){}
+    if(ctx._lieInterval) clearInterval(ctx._lieInterval);
+    $('ghostCursor').style.display='none';
+  }
+
+  // Lie about timer on certain rounds for difficulty
+  if($('timer').dataset.lock) delete $('timer').dataset.lock;
+  if(rule.name === 'TRUST THE TIMER') $('timer').dataset.lock='1';
+
+  rule.run(pf, ctx);
+}
+
+function winRound(rule){
+  sfx.good();
+  state.streak++;
+  state.longestStreak = Math.max(state.longestStreak, state.streak);
+  state.totalSuccess++;
+  const gain = 100 + state.round*10 + state.streak*5;
+  state.score += gain;
+  $('score').textContent = state.score;
+  toast(`+${gain} :: ${randomCompliment()}`);
+  if(state.streak===3) tryAchieve('streak_3');
+  if(state.streak===5) tryAchieve('streak_5');
+  if(state.streak===10) tryAchieve('streak_10');
+  if(rule.name==='INVISIBLE') tryAchieve('invisible');
+  if(rule.name.includes('CRASH')) tryAchieve('bsod_survived');
+  setTimeout(startRound, 900);
+}
+function loseRound(reason, rule){
+  sfx.bad();
+  state.lives--;
+  state.streak = 0;
+  $('lives').textContent = state.lives;
+  if(state.round===1) tryAchieve('first_blood');
+  if(state.lives <= 0){
+    endGame(reason);
+  } else {
+    toast(`-1 LIFE :: ${reason}`, 3200);
+    setTimeout(startRound, 1200);
+  }
+}
+
+function randomCompliment(){
+  return [
+    'pure restraint',
+    'discipline detected',
+    'clean execution',
+    'cold-blooded',
+    'almost suspicious',
+    'no notes',
+    'rare W',
+    'borderline competent',
+    'okay show-off'
+  ][Math.floor(Math.random()*9)];
+}
+
+function roughTime(){
+  const start = state.gameStart || Date.now();
+  const s = Math.floor((Date.now()-start)/1000);
+  if(s<60) return s+' seconds';
+  return Math.floor(s/60)+' minutes';
+}
+
+// ---------- END ----------
+function endGame(reason){
+  state.ended = true;
+  if(timerHandle) clearInterval(timerHandle);
+  $('screenGame').classList.add('hidden');
+  $('hud').classList.add('hidden');
+  $('screenOver').classList.remove('hidden');
+  $('finalRound').textContent = state.round;
+  $('finalScore').textContent = state.score;
+  const acc = state.totalAttempts ? Math.round(100*state.totalSuccess/state.totalAttempts) : 0;
+  $('finalAcc').textContent = acc+'%';
+  $('finalStreak').textContent = state.longestStreak;
+  $('finalRank').textContent = rank(state.score, state.longestStreak);
+  $('roast').textContent = roast(reason, state);
+  // save hi
+  saveHi();
+}
+
+function rank(score, streak){
+  if(streak >= 15) return 'IMPOSSIBLE BEING';
+  if(streak >= 10) return 'STONE COLD';
+  if(streak >= 7) return 'DISCIPLINED';
+  if(score >= 1500) return 'MILD GENIUS';
+  if(score >= 800) return 'STANDARD HUMAN';
+  if(score >= 300) return 'IMPULSIVE';
+  if(score >= 100) return 'FIDGETY';
+  return 'CIVILIAN';
+}
+
+const ROASTS = [
+  "you had one job. literally one.",
+  "your impulse control is held together with vibes.",
+  "a goldfish would've reached round %r. you got %r.",
+  "the game predicted you'd fail. the game was right.",
+  "tell your therapist about this round.",
+  "you read the rule. you ignored the rule. you clicked anyway. classic.",
+  "you weren't outsmarted. you were outwaited.",
+  "the button doesn't even respect you.",
+  "the dopamine you got from clicking just cost you the run."
+];
+function roast(reason, st){
+  let base = ROASTS[Math.floor(Math.random()*ROASTS.length)];
+  base = base.replace(/%r/g, st.round);
+  return `${reason}  //  ${base}`;
+}
+
+// ---------- HISCORE ----------
+function loadHi(){
+  try{
+    const hs = parseInt(localStorage.getItem('dc_hi')||'0',10);
+    const ks = parseInt(localStorage.getItem('dc_streak')||'0',10);
+    $('hiScore').textContent = hs;
+    $('hiStreak').textContent = ks;
+  }catch(_){}
+}
+function saveHi(){
+  try{
+    const hs = parseInt(localStorage.getItem('dc_hi')||'0',10);
+    const ks = parseInt(localStorage.getItem('dc_streak')||'0',10);
+    if(state.score > hs) localStorage.setItem('dc_hi', state.score);
+    if(state.longestStreak > ks) localStorage.setItem('dc_streak', state.longestStreak);
+  }catch(_){}
+}
+
+// ---------- SHARE ----------
+function shareText(){
+  return [
+    `DON'T CLICK :: rd ${state.round} :: score ${state.score}`,
+    `streak ${state.longestStreak} :: rank ${rank(state.score,state.longestStreak)}`,
+    `beat me if you have any self-control left:`,
+    location.href
+  ].join('\n');
+}
+
+$('shareBtn').onclick = async () => {
+  const text = shareText();
+  if(navigator.share){
+    try { await navigator.share({title:"DON'T CLICK", text}); } catch(_){}
+  } else {
+    try { await navigator.clipboard.writeText(text); toast('copied. now paste it everywhere.'); } catch(_){ alert(text); }
+  }
+};
+$('copyBtn').onclick = async () => {
+  try { await navigator.clipboard.writeText(shareText()); toast('copied to clipboard.'); }
+  catch(_){ alert(shareText()); }
+};
+$('retryBtn').onclick = () => location.reload();
+
+// ---------- INTRO ----------
+$('startBtn').onclick = () => {
+  audio.resume && audio.resume();
+  sfx.win();
+  state.gameStart = Date.now();
+  $('screenTitle').classList.add('hidden');
+  $('screenGame').classList.remove('hidden');
+  $('hud').classList.remove('hidden');
+  $('lives').textContent = state.lives;
+  $('score').textContent = state.score;
+  startRound();
+};
+
+loadHi();
+</script>
+</body>
+</html>
